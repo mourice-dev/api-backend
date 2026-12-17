@@ -12,6 +12,17 @@ app.use(cors({ origin: (origin, callback) => {
   return callback(new Error('This origin is not allowed by CORS.'));
 } }));
 app.use(express.json());
+app.get('/', (_req, res) => res.json({
+  name: 'Studyflow API',
+  status: 'ok',
+  health: '/api/health',
+  routes: {
+    register: 'POST /api/auth/register',
+    login: 'POST /api/auth/login',
+    courses: 'GET, POST /api/courses',
+    tasks: 'GET, POST /api/tasks; GET, PATCH, DELETE /api/tasks/:id'
+  }
+}));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', app: 'Studyflow API' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
