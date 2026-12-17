@@ -156,7 +156,15 @@ paths:
       summary: Delete a task
       security: [{ bearerAuth: [] }]
       responses:
-        '204': { description: Task deleted }
+        '200':
+          description: Task deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: Task deleted successfully. }
+                  id: { type: integer, example: 7 }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /courses:

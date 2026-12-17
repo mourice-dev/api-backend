@@ -38,10 +38,12 @@ export async function create(req, res, next) {
 export async function update(req, res, next) {
   try {
     if (!validId(req.params.id)) return res.status(400).json({ message: 'Task ID must be a positive integer.' });
-    const error = validTaskFields(req.body);
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? { ...req.body } : req.body;
+    if (body && body.courseId === undefined && body.course_id !== undefined) body.courseId = body.course_id;
+    const error = validTaskFields(body);
     if (error) return res.status(400).json({ message: error });
-    if (req.body.courseId && !(await courses.belongsToUser(req.user.id, req.body.courseId))) return res.status(400).json({ message: 'Choose one of your own courses.' });
-    const task = await tasks.updateTask(req.user.id, req.params.id, req.body);
+    if (body.courseId && !(await courses.belongsToUser(req.user.id, body.courseId))) return res.status(400).json({ message: 'Choose one of your own courses.' });
+    const task = await tasks.updateTask(req.user.id, req.params.id, body);
     task ? res.json(task) : res.status(404).json({ message: 'Task not found.' });
   } catch (err) { next(err); }
 }
@@ -49,6 +51,6 @@ export async function remove(req, res, next) {
   try {
     if (!validId(req.params.id)) return res.status(400).json({ message: 'Task ID must be a positive integer.' });
     const deleted = await tasks.deleteTask(req.user.id, req.params.id);
-    deleted ? res.status(204).end() : res.status(404).json({ message: 'Task not found.' });
+    deleted ? res.status(200).json({ message: 'Task deleted successfully.', id: Number(req.params.id) }) : res.status(404).json({ message: 'Task not found.' });
   } catch (err) { next(err); }
 }
