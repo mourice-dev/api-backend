@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import { requireAuth } from '../middleware/auth.js';
+import { create, index, remove, show, update } from '../controllers/taskController.js';
+const router = Router();
+router.use(requireAuth);
+router.get('/', index);
+router.get('/:id', show);
+router.post('/', create);
+router.patch('/:id', update);
+router.delete('/:id', remove);
+export default router;

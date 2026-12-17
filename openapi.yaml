@@ -1,0 +1,254 @@
+openapi: 3.0.3
+info:
+  title: Studyflow API
+  version: 1.0.0
+  description: REST API for student courses and assignments.
+servers:
+  - url: http://localhost:4000/api
+    description: Local development
+  - url: https://YOUR-BACKEND-URL/api
+    description: Replace with the deployed backend URL
+tags:
+  - name: Authentication
+  - name: Tasks
+  - name: Courses
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Check API status
+      responses:
+        '200':
+          description: API is running
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  app: { type: string, example: Studyflow API }
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a student account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Alex Morgan }
+                email: { type: string, format: email, example: alex@example.com }
+                password: { type: string, minLength: 8, example: studyflow123 }
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Email already registered
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: alex@example.com }
+                password: { type: string, example: studyflow123 }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401':
+          description: Email or password does not match
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List the signed-in user's tasks
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Tasks]
+      summary: Create a task
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, example: Read chapter 4 }
+                description: { type: string, example: Review REST fundamentals }
+                dueDate: { type: string, format: date, nullable: true, example: '2026-12-20' }
+                priority: { type: string, enum: [low, medium, high], example: medium }
+                courseId: { type: integer, nullable: true, example: 2 }
+      responses:
+        '201':
+          description: Task created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      tags: [Tasks]
+      summary: Get one of the signed-in user's tasks
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Task details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tasks]
+      summary: Update a task
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                dueDate: { type: string, format: date, nullable: true }
+                priority: { type: string, enum: [low, medium, high] }
+                completed: { type: boolean }
+                courseId: { type: integer, nullable: true }
+      responses:
+        '200': { description: Task updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Tasks]
+      summary: Delete a task
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Task deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /courses:
+    get:
+      tags: [Courses]
+      summary: List the signed-in user's courses
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Course list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Course' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Courses]
+      summary: Create a course
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Web Development }
+                code: { type: string, example: CS 204 }
+                color: { type: string, example: '#8b86e8' }
+      responses:
+        '201': { description: Course created }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string, description: JWT bearer token }
+        user:
+          type: object
+          properties:
+            id: { type: integer, example: 1 }
+            name: { type: string, example: Alex Morgan }
+            email: { type: string, format: email, example: alex@example.com }
+      example:
+        token: eyJhbGciOiJIUzI1NiIs...
+        user: { id: 1, name: Alex Morgan, email: alex@example.com }
+    Task:
+      type: object
+      properties:
+        id: { type: integer, example: 7 }
+        user_id: { type: integer, example: 1 }
+        title: { type: string, example: Read chapter 4 }
+        description: { type: string, example: Review REST fundamentals }
+        due_date: { type: string, format: date, nullable: true, example: '2026-12-20' }
+        priority: { type: string, enum: [low, medium, high] }
+        completed: { type: boolean, example: false }
+        course_id: { type: integer, nullable: true, example: 2 }
+    Course:
+      type: object
+      properties:
+        id: { type: integer, example: 2 }
+        user_id: { type: integer, example: 1 }
+        name: { type: string, example: Web Development }
+        code: { type: string, nullable: true, example: CS 204 }
+        color: { type: string, example: '#8b86e8' }
+        task_count: { type: integer, example: 3 }
+  responses:
+    BadRequest:
+      description: Invalid or missing input
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Record not found for this account
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error:
+      type: object
+      properties:
+        message: { type: string, example: Please sign in to continue. }

@@ -1,0 +1,54 @@
+import * as tasks from '../models/taskModel.js';
+import * as courses from '../models/courseModel.js';
+
+function validId(id) { return /^\d+$/.test(String(id)) && Number(id) > 0; }
+function validTaskFields(body, { creating = false } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Request body must be a JSON object.';
+  if (creating && (typeof body.title !== 'string' || !body.title.trim())) return 'A task title is required.';
+  if (body.title !== undefined && (typeof body.title !== 'string' || !body.title.trim() || body.title.length > 240)) return 'Task title must be between 1 and 240 characters.';
+  if (body.priority !== undefined && !['low', 'medium', 'high'].includes(body.priority)) return 'Priority must be low, medium, or high.';
+  if (body.dueDate !== undefined && body.dueDate !== null) {
+    if (typeof body.dueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)) return 'Due date must use YYYY-MM-DD format.';
+    const date = new Date(`${body.dueDate}T00:00:00Z`);
+    if (Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== body.dueDate) return 'Due date must be a real calendar date.';
+  }
+  if (body.completed !== undefined && typeof body.completed !== 'boolean') return 'Completed must be true or false.';
+  if (body.courseId !== undefined && body.courseId !== null && !validId(body.courseId)) return 'Course ID must be a positive integer.';
+  return null;
+}
+
+export async function index(req, res, next) {
+  try { res.json(await tasks.listTasks(req.user.id)); } catch (err) { next(err); }
+}
+export async function show(req, res, next) {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ message: 'Task ID must be a positive integer.' });
+    const task = await tasks.getTask(req.user.id, req.params.id);
+    task ? res.json(task) : res.status(404).json({ message: 'Task not found.' });
+  } catch (err) { next(err); }
+}
+export async function create(req, res, next) {
+  try {
+    const error = validTaskFields(req.body, { creating: true });
+    if (error) return res.status(400).json({ message: error });
+    if (req.body.courseId && !(await courses.belongsToUser(req.user.id, req.body.courseId))) return res.status(400).json({ message: 'Choose one of your own courses.' });
+    res.status(201).json(await tasks.createTask(req.user.id, req.body));
+  } catch (err) { next(err); }
+}
+export async function update(req, res, next) {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ message: 'Task ID must be a positive integer.' });
+    const error = validTaskFields(req.body);
+    if (error) return res.status(400).json({ message: error });
+    if (req.body.courseId && !(await courses.belongsToUser(req.user.id, req.body.courseId))) return res.status(400).json({ message: 'Choose one of your own courses.' });
+    const task = await tasks.updateTask(req.user.id, req.params.id, req.body);
+    task ? res.json(task) : res.status(404).json({ message: 'Task not found.' });
+  } catch (err) { next(err); }
+}
+export async function remove(req, res, next) {
+  try {
+    if (!validId(req.params.id)) return res.status(400).json({ message: 'Task ID must be a positive integer.' });
+    const deleted = await tasks.deleteTask(req.user.id, req.params.id);
+    deleted ? res.status(204).end() : res.status(404).json({ message: 'Task not found.' });
+  } catch (err) { next(err); }
+}
