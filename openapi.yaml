@@ -2,14 +2,25 @@ openapi: 3.0.3
 info:
   title: Studyflow API
   version: 1.0.0
-  description: REST API for student courses and assignments.
+  description: >
+    REST API for Studyflow, a student coursework and deadline planner built with
+    Express, PostgreSQL, and JWT authentication.
 servers:
   - url: /api
     description: Current server
+  - url: https://studyflow-backend-snowy.vercel.app/api
+    description: Production deployment (Vercel)
+  - url: http://localhost:4000/api
+    description: Local development server
 tags:
+  - name: System
+    description: Service metadata and health check
   - name: Authentication
-  - name: Tasks
+    description: Student registration and JWT sign-in
   - name: Courses
+    description: Course management scoped to the authenticated student
+  - name: Tasks
+    description: Assignment and task CRUD scoped to the authenticated student
 paths:
   /health:
     get:
@@ -37,7 +48,7 @@ paths:
               type: object
               required: [name, email, password]
               properties:
-                name: { type: string, example: Alex Morgan }
+                name: { type: string, maxLength: 120, example: Alex Morgan }
                 email: { type: string, format: email, example: alex@example.com }
                 password: { type: string, minLength: 8, example: studyflow123 }
       responses:
@@ -49,6 +60,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '409':
           description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /auth/login:
     post:
       tags: [Authentication]
@@ -71,6 +85,9 @@ paths:
               schema: { $ref: '#/components/schemas/AuthResponse' }
         '401':
           description: Email or password does not match
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /tasks:
     get:
       tags: [Tasks]
@@ -78,12 +95,12 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Task list
+          description: Task list ordered by completion status and due date
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Task' }
+                items: { $ref: '#/components/schemas/TaskWithCourse' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Tasks]
@@ -97,10 +114,10 @@ paths:
               type: object
               required: [title]
               properties:
-                title: { type: string, example: Read chapter 4 }
+                title: { type: string, maxLength: 240, example: Read chapter 4 }
                 description: { type: string, example: Review REST fundamentals }
                 dueDate: { type: string, format: date, nullable: true, example: '2026-12-20' }
-                priority: { type: string, enum: [low, medium, high], example: medium }
+                priority: { type: string, enum: [low, medium, high], default: medium, example: medium }
                 courseId: { type: integer, nullable: true, example: 2 }
       responses:
         '201':
@@ -115,7 +132,7 @@ paths:
       - name: id
         in: path
         required: true
-        schema: { type: integer }
+        schema: { type: integer, minimum: 1 }
     get:
       tags: [Tasks]
       summary: Get one of the signed-in user's tasks
@@ -125,7 +142,8 @@ paths:
           description: Task details
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Task' }
+              schema: { $ref: '#/components/schemas/TaskWithCourse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
@@ -139,14 +157,19 @@ paths:
             schema:
               type: object
               properties:
-                title: { type: string }
+                title: { type: string, maxLength: 240 }
                 description: { type: string }
                 dueDate: { type: string, format: date, nullable: true }
                 priority: { type: string, enum: [low, medium, high] }
                 completed: { type: boolean }
                 courseId: { type: integer, nullable: true }
       responses:
-        '200': { description: Task updated }
+        '200':
+          description: Task updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
@@ -163,6 +186,7 @@ paths:
                 properties:
                   message: { type: string, example: Task deleted successfully. }
                   id: { type: integer, example: 7 }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
   /courses:
@@ -172,12 +196,12 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Course list
+          description: Course list with incomplete task counts
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Course' }
+                items: { $ref: '#/components/schemas/CourseListItem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
       tags: [Courses]
@@ -191,11 +215,15 @@ paths:
               type: object
               required: [name]
               properties:
-                name: { type: string, example: Web Development }
-                code: { type: string, example: CS 204 }
-                color: { type: string, example: '#8b86e8' }
+                name: { type: string, maxLength: 120, example: Web Development }
+                code: { type: string, maxLength: 30, nullable: true, example: CS 204 }
+                color: { type: string, pattern: '^#[0-9a-fA-F]{6}$', default: '#8b86e8', example: '#8b86e8' }
       responses:
-        '201': { description: Course created }
+        '201':
+          description: Course created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Course' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 components:
@@ -208,7 +236,7 @@ components:
     AuthResponse:
       type: object
       properties:
-        token: { type: string, description: JWT bearer token }
+        token: { type: string, description: JWT bearer token (expires in 7 days) }
         user:
           type: object
           properties:
@@ -223,17 +251,39 @@ components:
       properties:
         id: { type: integer, example: 7 }
         user_id: { type: integer, example: 1 }
+        course_id: { type: integer, nullable: true, example: 2 }
         title: { type: string, example: Read chapter 4 }
         description: { type: string, example: Review REST fundamentals }
         due_date: { type: string, format: date, nullable: true, example: '2026-12-20' }
-        priority: { type: string, enum: [low, medium, high] }
+        priority: { type: string, enum: [low, medium, high], example: medium }
+        completed: { type: boolean, example: false }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TaskWithCourse:
+      type: object
+      properties:
+        id: { type: integer, example: 7 }
+        title: { type: string, example: Read chapter 4 }
+        description: { type: string, example: Review REST fundamentals }
+        due_date: { type: string, format: date, nullable: true, example: '2026-12-20' }
+        priority: { type: string, enum: [low, medium, high], example: medium }
         completed: { type: boolean, example: false }
         course_id: { type: integer, nullable: true, example: 2 }
+        course_name: { type: string, nullable: true, example: Web Development }
+        course_color: { type: string, nullable: true, example: '#8b86e8' }
     Course:
       type: object
       properties:
         id: { type: integer, example: 2 }
         user_id: { type: integer, example: 1 }
+        name: { type: string, example: Web Development }
+        code: { type: string, nullable: true, example: CS 204 }
+        color: { type: string, example: '#8b86e8' }
+        created_at: { type: string, format: date-time }
+    CourseListItem:
+      type: object
+      properties:
+        id: { type: integer, example: 2 }
         name: { type: string, example: Web Development }
         code: { type: string, nullable: true, example: CS 204 }
         color: { type: string, example: '#8b86e8' }
