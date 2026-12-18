@@ -4,10 +4,8 @@ info:
   version: 1.0.0
   description: REST API for student courses and assignments.
 servers:
-  - url: http://localhost:4000/api
-    description: Local development
-  - url: https://YOUR-BACKEND-URL/api
-    description: Replace with the deployed backend URL
+  - url: /api
+    description: Current server
 tags:
   - name: Authentication
   - name: Tasks

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { readFileSync } from 'node:fs';
 import authRoutes from './routes/authRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import courseRoutes from './routes/courseRoutes.js';
@@ -12,6 +13,13 @@ app.use(cors({ origin: (origin, callback) => {
   return callback(new Error('This origin is not allowed by CORS.'));
 } }));
 app.use(express.json());
+const openapi = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
+app.get('/openapi.yaml', (_req, res) => res.type('text/yaml').send(openapi));
+app.get(['/docs', '/api/docs'], (_req, res) => res.type('html').send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studyflow API Documentation</title><link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css"></head>
+<body><div id="swagger-ui"></div><script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+<script>SwaggerUIBundle({url:'/openapi.yaml',dom_id:'#swagger-ui',presets:[SwaggerUIBundle.presets.apis],layout:'BaseLayout'});</script></body></html>`));
 app.get(['/', '/api'], (_req, res) => res.json({
   name: 'Studyflow API',
   status: 'ok',
