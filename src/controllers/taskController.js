@@ -41,6 +41,18 @@ export async function index(req, res, next) {
         filters[field] = value;
       }
     }
+    if (req.query.limit !== undefined || req.query.offset !== undefined) {
+      const limit = req.query.limit === undefined ? '50' : req.query.limit;
+      const offset = req.query.offset === undefined ? '0' : req.query.offset;
+      if (typeof limit !== 'string' || !/^\d+$/.test(limit) || !Number.isSafeInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100) {
+        return res.status(400).json({ message: 'Limit must be an integer between 1 and 100.' });
+      }
+      if (typeof offset !== 'string' || !/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset))) {
+        return res.status(400).json({ message: 'Offset must be a non-negative integer.' });
+      }
+      filters.limit = Number(limit);
+      filters.offset = Number(offset);
+    }
     res.json(await tasks.listTasks(req.user.id, filters));
   } catch (err) { next(err); }
 }

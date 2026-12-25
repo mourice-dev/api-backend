@@ -15,10 +15,17 @@ export async function listTasks(userId, filters = {}) {
       conditions.push(clause.replace('?', `$${values.length}`));
     }
   }
+  let pagination = '';
+  if (filters.limit !== undefined) {
+    values.push(filters.limit);
+    const limitPlaceholder = `$${values.length}`;
+    values.push(filters.offset);
+    pagination = ` LIMIT ${limitPlaceholder} OFFSET $${values.length}`;
+  }
   const { rows } = await pool.query(`SELECT t.id, t.title, t.description, t.due_date, t.priority, t.completed,
     t.course_id, c.name AS course_name, c.color AS course_color
     FROM tasks t LEFT JOIN courses c ON c.id = t.course_id
-    WHERE ${conditions.join(' AND ')} ORDER BY t.completed ASC, t.due_date ASC NULLS LAST`, values);
+    WHERE ${conditions.join(' AND ')} ORDER BY t.completed ASC, t.due_date ASC NULLS LAST, t.id ASC${pagination}`, values);
   return rows;
 }
 
