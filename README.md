@@ -134,6 +134,8 @@ Header: `Authorization: Bearer <token>`
 
 Header: `Authorization: Bearer <token>`
 
+Optional query filters can be combined: `completed=true|false`, `priority=low|medium|high`, `courseId=<id>`, `dueAfter=YYYY-MM-DD`, and `dueBefore=YYYY-MM-DD`. Date bounds include the specified day. For example, `GET /api/tasks?completed=false&priority=high&dueBefore=2026-12-31` returns incomplete high-priority tasks due by December 31, 2026.
+
 **Response `200`** (`401` unauthorized)
 ```json
 [

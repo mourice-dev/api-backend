@@ -1,10 +1,24 @@
 import { pool } from '../db.js';
 
-export async function listTasks(userId) {
+export async function listTasks(userId, filters = {}) {
+  const values = [userId];
+  const conditions = ['t.user_id = $1'];
+  for (const [field, clause] of [
+    ['completed', 't.completed = ?'],
+    ['priority', 't.priority = ?'],
+    ['courseId', 't.course_id = ?'],
+    ['dueAfter', 't.due_date >= ?'],
+    ['dueBefore', 't.due_date <= ?'],
+  ]) {
+    if (filters[field] !== undefined) {
+      values.push(filters[field]);
+      conditions.push(clause.replace('?', `$${values.length}`));
+    }
+  }
   const { rows } = await pool.query(`SELECT t.id, t.title, t.description, t.due_date, t.priority, t.completed,
     t.course_id, c.name AS course_name, c.color AS course_color
     FROM tasks t LEFT JOIN courses c ON c.id = t.course_id
-    WHERE t.user_id = $1 ORDER BY t.completed ASC, t.due_date ASC NULLS LAST`, [userId]);
+    WHERE ${conditions.join(' AND ')} ORDER BY t.completed ASC, t.due_date ASC NULLS LAST`, values);
   return rows;
 }
 

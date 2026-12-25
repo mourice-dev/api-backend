@@ -18,7 +18,31 @@ function validTaskFields(body, { creating = false } = {}) {
 }
 
 export async function index(req, res, next) {
-  try { res.json(await tasks.listTasks(req.user.id)); } catch (err) { next(err); }
+  try {
+    const filters = {};
+    if (req.query.completed !== undefined) {
+      if (!['true', 'false'].includes(req.query.completed)) return res.status(400).json({ message: 'Completed filter must be true or false.' });
+      filters.completed = req.query.completed === 'true';
+    }
+    if (req.query.priority !== undefined) {
+      if (!['low', 'medium', 'high'].includes(req.query.priority)) return res.status(400).json({ message: 'Priority must be low, medium, or high.' });
+      filters.priority = req.query.priority;
+    }
+    if (req.query.courseId !== undefined) {
+      if (!validId(req.query.courseId)) return res.status(400).json({ message: 'Course ID must be a positive integer.' });
+      filters.courseId = Number(req.query.courseId);
+    }
+    for (const field of ['dueBefore', 'dueAfter']) {
+      if (req.query[field] !== undefined) {
+        const value = req.query[field];
+        if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return res.status(400).json({ message: `${field} must use YYYY-MM-DD format.` });
+        const date = new Date(`${value}T00:00:00Z`);
+        if (Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== value) return res.status(400).json({ message: `${field} must be a real calendar date.` });
+        filters[field] = value;
+      }
+    }
+    res.json(await tasks.listTasks(req.user.id, filters));
+  } catch (err) { next(err); }
 }
 export async function show(req, res, next) {
   try {
