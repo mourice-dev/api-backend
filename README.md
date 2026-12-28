@@ -2,6 +2,14 @@
 
 Base URL: `https://studyflow-backend-snowy.vercel.app` · Swagger UI: [`/docs`](https://studyflow-backend-snowy.vercel.app/docs)
 
+## Quick check
+
+Confirm the deployed API is reachable with:
+
+```bash
+curl https://studyflow-backend-snowy.vercel.app/api/health
+```
+
 ## Endpoints
 
 | Method | Endpoint | Auth | Purpose |
