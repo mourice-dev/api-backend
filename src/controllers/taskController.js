@@ -20,6 +20,12 @@ function validTaskFields(body, { creating = false } = {}) {
 export async function index(req, res, next) {
   try {
     const filters = {};
+    if (req.query.overdue !== undefined) {
+      if (!['true', 'false'].includes(req.query.overdue)) return res.status(400).json({ message: 'Overdue filter must be true or false.' });
+      if (req.query.overdue === 'true') {
+        filters.overdue = true;
+      }
+    }
     if (req.query.completed !== undefined) {
       if (!['true', 'false'].includes(req.query.completed)) return res.status(400).json({ message: 'Completed filter must be true or false.' });
       filters.completed = req.query.completed === 'true';

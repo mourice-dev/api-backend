@@ -3,6 +3,7 @@ import { pool } from '../db.js';
 export async function listTasks(userId, filters = {}) {
   const values = [userId];
   const conditions = ['t.user_id = $1'];
+  if (filters.overdue) conditions.push('t.completed = FALSE AND t.due_date < CURRENT_DATE');
   for (const [field, clause] of [
     ['completed', 't.completed = ?'],
     ['priority', 't.priority = ?'],
