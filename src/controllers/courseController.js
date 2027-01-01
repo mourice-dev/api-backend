@@ -1,7 +1,11 @@
 import * as courses from '../models/courseModel.js';
 
 export async function index(req, res, next) {
-  try { res.json(await courses.listCourses(req.user.id)); } catch (err) { next(err); }
+  try {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    if (query.length > 100) return res.status(400).json({ message: 'Course search must be 100 characters or fewer.' });
+    res.json(await courses.listCourses(req.user.id, query));
+  } catch (err) { next(err); }
 }
 export async function create(req, res, next) {
   try {

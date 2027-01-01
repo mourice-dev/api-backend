@@ -1,9 +1,10 @@
 import { pool } from '../db.js';
 
-export async function listCourses(userId) {
+export async function listCourses(userId, query = '') {
   const { rows } = await pool.query(`SELECT c.id, c.name, c.code, c.color, COUNT(t.id)::int AS task_count
     FROM courses c LEFT JOIN tasks t ON t.course_id = c.id AND t.completed = false
-    WHERE c.user_id = $1 GROUP BY c.id ORDER BY c.created_at`, [userId]);
+    WHERE c.user_id = $1 AND ($2 = '' OR c.name ILIKE '%' || $2 || '%' OR c.code ILIKE '%' || $2 || '%')
+    GROUP BY c.id ORDER BY c.created_at`, [userId, query]);
   return rows;
 }
 
